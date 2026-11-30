@@ -198,15 +198,17 @@ main() {
     flakeAttr="${BASH_REMATCH[2]}"
   fi
 
-  # Resolve flake to nix store path to respect git tracking
-  if ! flake_metadata=$(nix flake metadata --json "${nix_args[@]}" "$flake" 2>&1); then
+  # Resolve flake to nix store path to respect git tracking.  Since Nix
+  # 2.35, flake metadata reports the path without copying the source
+  # into the store, so use flake prefetch, which copies it.
+  if ! flake_metadata=$(nix flake prefetch --json "${nix_args[@]}" "$flake" 2>&1); then
     echo "Failed to resolve flake metadata for: $flake" >&2
     echo "$flake_metadata" >&2
     exit 1
   fi
 
-  # Extract the "path" field from JSON using sed
-  flake_path=$(echo "$flake_metadata" | sed -nE 's/.*"path": ?"([^"]+)".*/\1/p')
+  # Extract the "storePath" field from JSON using sed
+  flake_path=$(echo "$flake_metadata" | sed -nE 's/.*"storePath": ?"([^"]+)".*/\1/p')
 
   if [[ -z "$flake_path" ]]; then
     echo "Failed to get store path from flake metadata" >&2
