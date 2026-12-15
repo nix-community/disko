@@ -155,39 +155,48 @@ let
   closureInfo = pkgs.closureInfo {
     rootPaths = [ systemToInstall.config.system.build.toplevel ];
   };
-  installer = lib.optionalString cfg.copyNixStore ''
-    ${binfmtSetup}
-    unset NIX_REMOTE
-    # Resolve symlinks in rootMountPoint to satisfy nix-store requirements
-    # (nix refuses symlinks in store path hierarchy)
-    rootMountPoint=$(realpath ${lib.escapeShellArg systemToInstall.config.disko.rootMountPoint})
-    # populate nix db, so nixos-install doesn't complain
-    export NIX_STATE_DIR="$rootMountPoint"/nix/var/nix
-    nix-store --load-db < "${closureInfo}/registration"
+  installer =
+    "\n"
+    + cfg.extraPreInstall
+    + "\n"
+    + lib.optionalString cfg.copyNixStore ''
+      ${binfmtSetup}
+      unset NIX_REMOTE
+      # Resolve symlinks in rootMountPoint to satisfy nix-store requirements
+      # (nix refuses symlinks in store path hierarchy)
+      rootMountPoint=$(realpath ${lib.escapeShellArg systemToInstall.config.disko.rootMountPoint})
+      # populate nix db, so nixos-install doesn't complain
+      export NIX_STATE_DIR="$rootMountPoint"/nix/var/nix
+      nix-store --load-db < "${closureInfo}/registration"
 
-    # We copy files with cp because `nix copy` has a large memory leak.
-    # We use parallel cp instead of xcp because xcp opens many file descriptors
-    # concurrently, which we suspect can exhaust virtiofsd's fd limits.
-    # Benchmarks on AMD Ryzen AI 7 350 (16 cores) and AMD EPYC 9654 (384 cores)
-    # showed -P 8 is optimal: higher values (-P 16) hurt performance on some
-    # systems, while -P 4 is ~30% slower. Cap at 8 but use fewer workers if the
-    # system has fewer cores.
-    mkdir -p "$rootMountPoint"/nix/store
-    ${
-      if cfg.copyNixStoreThreads == "auto" then
-        ''
-          P=$(nproc); [ "$P" -gt 8 ] && P=8
-        ''
-      else
-        ''
-          P=${toString cfg.copyNixStoreThreads}
-        ''
-    }
-    xargs -P "$P" -I {} cp --recursive {} "$rootMountPoint"/nix/store < ${closureInfo}/store-paths
+      # We copy files with cp because `nix copy` has a large memory leak.
+      # We use parallel cp instead of xcp because xcp opens many file descriptors
+      # concurrently, which we suspect can exhaust virtiofsd's fd limits.
+      # Benchmarks on AMD Ryzen AI 7 350 (16 cores) and AMD EPYC 9654 (384 cores)
+      # showed -P 8 is optimal: higher values (-P 16) hurt performance on some
+      # systems, while -P 4 is ~30% slower. Cap at 8 but use fewer workers if the
+      # system has fewer cores.
+      mkdir -p "$rootMountPoint"/nix/store
+      ${
+        if cfg.copyNixStoreThreads == "auto" then
+          ''
+            P=$(nproc); [ "$P" -gt 8 ] && P=8
+          ''
+        else
+          ''
+            P=${toString cfg.copyNixStoreThreads}
+          ''
+      }
+      xargs -P "$P" -I {} cp --recursive {} "$rootMountPoint"/nix/store < ${closureInfo}/store-paths
 
-    ${systemToInstall.config.system.build.nixos-install}/bin/nixos-install --root "$rootMountPoint" --system ${systemToInstall.config.system.build.toplevel} --keep-going --no-channel-copy -v --no-root-password --option binary-caches ""
-    umount -Rv "$rootMountPoint"
-  '';
+      ${systemToInstall.config.system.build.nixos-install}/bin/nixos-install --root "$rootMountPoint" --system ${systemToInstall.config.system.build.toplevel} --keep-going --no-channel-copy -v --no-root-password --option binary-caches ""
+    ''
+    + "\n"
+    + cfg.extraPostInstall
+    + "\n"
+    + lib.optionalString cfg.copyNixStore ''
+      umount -Rv "$rootMountPoint"
+    '';
 
   QEMU_OPTS = lib.concatStringsSep " " (
     [
