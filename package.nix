@@ -5,6 +5,7 @@
   path,
   nix,
   coreutils,
+  jq,
   nixos-install-tools,
   binlore,
   diskoVersion,
@@ -50,6 +51,7 @@ let
               [
                 nix
                 coreutils
+                jq
                 xcp
               ]
               ++ lib.optional (!stdenv.hostPlatform.isDarwin) nixos-install-tools
