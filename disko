@@ -177,7 +177,7 @@ script=$(nixBuild "${libexec_dir}"/cli.nix \
 )
 
 command=("$(echo "$script"/bin/*)")
-if [[ $mode = "destroy,format,mount" && $skip_destroy_safety_check = true ]]; then
+if [[ ( $mode = "destroy" || $mode = "destroy,format,mount" ) && $skip_destroy_safety_check = true ]]; then
   command+=("--yes-wipe-all-disks")
 fi
 
