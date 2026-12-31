@@ -77,12 +77,49 @@ in
       extraPostVM = lib.mkOption {
         type = lib.types.lines;
         description = ''
-          extra shell code to execute once the disk image(s) have been successfully created and moved to $out
+          extra shell code to execute once the disk image(s) have been successfully created and moved to `$out`
         '';
         default = ":";
         example = lib.literalExpression ''
           ''${pkgs.zstd}/bin/zstd --compress $out/*raw
           rm $out/*raw
+        '';
+      };
+
+      extraPreInstall = lib.mkOption {
+        type = lib.types.lines;
+        description = ''
+          extra shell code to execute inside the image builder VM after the disks have been formatted
+          and mounted, and before `nixos-install` runs.
+          When `system.build.diskoImagesScript` is used, the files from `--post-format-files` have
+          already been copied when this code runs.
+          The target filesystems are mounted at `disko.rootMountPoint` while this code runs.
+          Packages needed by this code can be added with `disko.imageBuilder.extraDependencies`.
+        '';
+        default = "";
+        example = lib.literalExpression ''
+          '''
+            mkdir -p ''${config.disko.rootMountPoint}/persist/etc/ssh
+          '''
+        '';
+      };
+
+      extraPostInstall = lib.mkOption {
+        type = lib.types.lines;
+        description = ''
+          extra shell code to execute inside the image builder VM after `nixos-install` has run,
+          and before the target filesystems are unmounted.
+          If `disko.imageBuilder.copyNixStore` is `false`, `nixos-install` does not run and this code
+          runs directly after `disko.imageBuilder.extraPreInstall`.
+          The target filesystems are mounted at `disko.rootMountPoint` while this code runs.
+          Packages needed by this code can be added with `disko.imageBuilder.extraDependencies`.
+        '';
+        default = "";
+        example = lib.literalExpression ''
+          '''
+            mkdir -p ''${config.disko.rootMountPoint}/var/lib/foo
+            chown 1000:100 ''${config.disko.rootMountPoint}/var/lib/foo
+          '''
         '';
       };
 
