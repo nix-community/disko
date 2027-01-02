@@ -136,9 +136,11 @@ let
     ln -sfn /proc/self/fd/0 /dev/stdin
     ln -sfn /proc/self/fd/1 /dev/stdout
     ln -sfn /proc/self/fd/2 /dev/stderr
-    mkdir -p /etc/udev
     mount -t efivarfs none /sys/firmware/efi/efivars
-    ln -sfn ${cleanedSystemNative.config.environment.etc."udev/rules.d".source} /etc/udev/rules.d
+    # Copied, not linked: udevd checks its rules every few seconds while events flow and here reloads them on every
+    # check. A reload over virtiofs costs seconds on an emulated guest, enough for the settle below to time out.
+    mkdir -p /etc/udev/rules.d
+    cp -rL ${cleanedSystemNative.config.environment.etc."udev/rules.d".source}/. /etc/udev/rules.d/
     mkdir -p /dev/.mdadm
     ${pkgs.systemdMinimal}/lib/systemd/systemd-udevd --daemon
     partprobe
